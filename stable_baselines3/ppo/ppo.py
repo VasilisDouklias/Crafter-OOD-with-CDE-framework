@@ -258,7 +258,31 @@ class PPO(OnPolicyAlgorithm):
 
                 entropy_losses.append(entropy_loss.item())
 
-                loss = policy_loss + self.ent_coef * entropy_loss + self.vf_coef * value_loss
+                #calculate CDE loss
+                features_before, _ = self.policy.extract_features(
+                    rollout_data.observations
+                )
+
+                features_after, _ = self.policy.extract_features(
+                    rollout_data.next_observations
+                )
+
+                z_before = self.policy.cde_projector(features_before)
+                z_after = self.policy.cde_projector(features_after)
+
+                delta = z_after - z_before
+
+                cde_logits = self.policy.cde_classifier(delta)
+                cde_labels = rollout_data.actions.long().flatten()
+                cde_ce = F.cross_entropy(cde_logits, cde_labels)
+
+                cde_contrast =
+
+                cde_sparse = delta.abs().mean()
+
+                cde_loss = (self.helper.args.cde.lambda_ce * cde_ce + self.helper.args.cde.lambda_contrast * cde_contrast + self.helper.args.cde.lambda_sparse * cde_sparse)
+
+                loss = policy_loss + self.ent_coef * entropy_loss + self.vf_coef * value_loss + cde_loss
 
                 # Calculate approximate form of reverse KL Divergence for early stopping
                 # see issue #417: https://github.com/DLR-RM/stable-baselines3/issues/417

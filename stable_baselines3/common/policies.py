@@ -475,6 +475,20 @@ class ActorCriticPolicy(BasePolicy):
         self.features_extractor = features_extractor_class(args, self.observation_space, action_space, **self.features_extractor_kwargs)
         self.features_dim = self.features_extractor.features_dim
 
+        self.cde_enabled = args.cde.enabled
+        if self.cde_enabled:
+            self.cde_projector = nn.Sequential(
+                nn.Linear(self.features_dim, 256),
+                nn.ReLU(),
+                nn.Linear(256, args.cde.dim),
+            )
+
+            self.cde_classifier = nn.Sequential(
+                nn.Linear(args.cde.dim, 128),
+                nn.ReLU(),
+                nn.Linear(128, action_space.n),
+            )
+
         self.normalize_images = normalize_images
         self.log_std_init = log_std_init
         dist_kwargs = None

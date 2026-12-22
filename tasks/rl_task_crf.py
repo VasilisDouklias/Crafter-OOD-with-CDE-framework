@@ -82,24 +82,92 @@ class RLTaskCRF:
             print('-' * 89)
             print('KeyboardInterrupt signal received. Exiting early from training.')
     
+    # def test(self):
+    #     self.env_test_deterministic = self.create_valid_env(env_prefix='test_det', save_video=True, log_every_n_episodes=1)
+    #     self.env_test_stochastic = self.create_valid_env(env_prefix='test_sto', save_video=True, log_every_n_episodes=1)
+
+    #     # Evaluate deterministic policy
+    #     reward_mean, reward_std, _, _ = evaluate_policy(self.model, self.env_test_deterministic, n_eval_episodes=20, deterministic=True)
+    #     print(f"Mean deterministic reward = {reward_mean} +/- {reward_std}")
+    #     helper_logs = {
+    #         'eval_final/reward_det_mean': reward_mean,
+    #         'eval_final/reward_det_std': reward_std,
+    #     }
+    #     self.helper.log(helper_logs, step=self.helper.state.step)
+
+    #     # Evaluate stochastic policy
+    #     reward_mean, reward_std, _, _ = evaluate_policy(self.model, self.env_test_stochastic, n_eval_episodes=20, deterministic=False)
+    #     print(f"Mean stochastic reward = {reward_mean} +/- {reward_std}")
+    #     helper_logs = {
+    #         'eval_final/reward_stoch_mean': reward_mean,
+    #         'eval_final/reward_stoch_std': reward_std,
+    #     }
+    #     self.helper.log(helper_logs, step=self.helper.state.step)
     def test(self):
-        self.env_test_deterministic = self.create_valid_env(env_prefix='test_det', save_video=True, log_every_n_episodes=1)
-        self.env_test_stochastic = self.create_valid_env(env_prefix='test_sto', save_video=True, log_every_n_episodes=1)
+        # ID evaluation: O1 only
+        self.env_test_id_det = self.create_valid_env(
+            env_prefix='test_id_det',
+            el_freq='100,0,0,0',
+        )
 
-        # Evaluate deterministic policy
-        reward_mean, reward_std, _, _ = evaluate_policy(self.model, self.env_test_deterministic, n_eval_episodes=20, deterministic=True)
-        print(f"Mean deterministic reward = {reward_mean} +/- {reward_std}")
-        helper_logs = {
-            'eval_final/reward_det_mean': reward_mean,
-            'eval_final/reward_det_std': reward_std,
-        }
-        self.helper.log(helper_logs, step=self.helper.state.step)
+        self.env_test_id_sto = self.create_valid_env(
+            env_prefix='test_id_sto',
+            el_freq='100,0,0,0',
+        )
 
-        # Evaluate stochastic policy
-        reward_mean, reward_std, _, _ = evaluate_policy(self.model, self.env_test_stochastic, n_eval_episodes=20, deterministic=False)
-        print(f"Mean stochastic reward = {reward_mean} +/- {reward_std}")
-        helper_logs = {
-            'eval_final/reward_stoch_mean': reward_mean,
-            'eval_final/reward_stoch_std': reward_std,
-        }
-        self.helper.log(helper_logs, step=self.helper.state.step)
+        # OOD evaluation: O2, O3, O4
+        self.env_test_ood_det = self.create_valid_env(
+            env_prefix='test_ood_det',
+            el_freq='0,33,33,34',
+        )
+
+        self.env_test_ood_sto = self.create_valid_env(
+            env_prefix='test_ood_sto',
+            el_freq='0,33,33,34',
+        )
+
+        score_id_det, *_ = evaluate_crafter_score(
+            self.model,
+            self.env_test_id_det,
+            num_episodes=100,
+            deterministic=True,
+        )
+
+        score_ood_det, *_ = evaluate_crafter_score(
+            self.model,
+            self.env_test_ood_det,
+            num_episodes=100,
+            deterministic=True,
+        )
+
+        score_id_sto, *_ = evaluate_crafter_score(
+            self.model,
+            self.env_test_id_sto,
+            num_episodes=100,
+            deterministic=False,
+        )
+
+        score_ood_sto, *_ = evaluate_crafter_score(
+            self.model,
+            self.env_test_ood_sto,
+            num_episodes=100,
+            deterministic=False,
+        )
+
+        print("\n========== GENERALIZATION RESULTS ==========")
+        print("\n=============== Crafter Score ==============")
+
+        print(f"ID deterministic:  {score_id_det:.3f}")
+        print(f"OOD deterministic: {score_ood_det:.3f}")
+        print(f"ID stochastic:     {score_id_sto:.3f}")
+        print(f"OOD stochastic:    {score_ood_sto:.3f}")
+
+        print(
+            f"Deterministic gap: "
+            f"{score_id_det - score_ood_det:.3f}"
+        )
+
+        print(
+            f"Stochastic gap: "
+            f"{score_id_sto - score_ood_sto:.3f}"
+        )

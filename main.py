@@ -69,7 +69,13 @@ def register_args(parser: framework.helpers.ArgumentParser):
     parser.add_argument('-fe.cnnmap.d_out', default=64)
     parser.add_argument('-fe.outmap.type', default='linear')
     parser.add_argument('-fe.outmap.d_out', default=512)
-
+    # Causal Delta Embeddings
+    parser.add_argument('-cde.enabled', default=True)
+    parser.add_argument('-cde.dim', default=128)
+    parser.add_argument('-cde.lambda_ce', default=1.0)
+    parser.add_argument('-cde.lambda_contrast', default=0.1)
+    parser.add_argument('-cde.lambda_sparse', default=0.01)
+    
     # Tasks
     parser.add_profile([
         parser.Profile('ppo_cnn', {
