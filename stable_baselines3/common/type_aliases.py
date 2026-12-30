@@ -33,6 +33,7 @@ class RolloutBufferSamples(NamedTuple):
 
 class DictRolloutBufferSamples(RolloutBufferSamples):
     observations: TensorDict
+    next_observations: th.Tensor
     actions: th.Tensor
     old_values: th.Tensor
     old_log_prob: th.Tensor

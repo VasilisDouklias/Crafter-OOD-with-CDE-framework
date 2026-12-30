@@ -11,7 +11,6 @@ from stable_baselines3.common.policies import ActorCriticPolicy
 from stable_baselines3.common.type_aliases import GymEnv, MaybeCallback, Schedule
 from stable_baselines3.common.utils import explained_variance, get_schedule_fn
 
-
 class PPO(OnPolicyAlgorithm):
     """
     Proximal Policy Optimization algorithm (PPO) (clip version)
@@ -182,6 +181,49 @@ class PPO(OnPolicyAlgorithm):
 
             self.clip_range_vf = get_schedule_fn(self.clip_range_vf)
 
+    def supervised_contrastive_loss(embeddings, labels, temperature=0.1):
+        embeddings = F.normalize(embeddings, dim=1)
+
+        similarity = th.matmul(
+            embeddings, embeddings.T
+        ) / temperature
+
+        batch_size = embeddings.shape[0]
+
+        labels = labels.contiguous().view(-1, 1)
+
+        positive_mask = th.eq(
+            labels, labels.T
+        ).float()
+
+        self_mask = th.eye(
+            batch_size,
+            device=embeddings.device
+        )
+
+        positive_mask = positive_mask * (1 - self_mask)
+
+        logits_mask = 1 - self_mask
+
+        exp_logits = th.exp(similarity) * logits_mask
+
+        log_prob = similarity - th.log(
+            exp_logits.sum(dim=1, keepdim=True) + 1e-8
+        )
+
+        positive_count = positive_mask.sum(dim=1)
+
+        mean_log_prob = (
+            positive_mask * log_prob
+        ).sum(dim=1) / (positive_count + 1e-8)
+
+        valid = positive_count > 0
+
+        if valid.any():
+            return -mean_log_prob[valid].mean()
+
+        return embeddings.sum() * 0.0
+
     def train(self) -> None:
         """
         Update policy using the currently gathered rollout buffer.
@@ -258,31 +300,51 @@ class PPO(OnPolicyAlgorithm):
 
                 entropy_losses.append(entropy_loss.item())
 
-                #calculate CDE loss
-                features_before, _ = self.policy.extract_features(
-                    rollout_data.observations
-                )
+                if self.policy.cde_enabled:
+                    #calculate CDE loss
+                    features_before, _ = self.policy.extract_features(
+                        rollout_data.observations
+                    )
 
-                features_after, _ = self.policy.extract_features(
-                    rollout_data.next_observations
-                )
+                    features_after, _ = self.policy.extract_features(
+                        rollout_data.next_observations
+                    )
 
-                z_before = self.policy.cde_projector(features_before)
-                z_after = self.policy.cde_projector(features_after)
+                    z_before = self.policy.cde_projector(features_before)
+                    z_after = self.policy.cde_projector(features_after)
 
-                delta = z_after - z_before
+                    delta = z_after - z_before
 
-                cde_logits = self.policy.cde_classifier(delta)
-                cde_labels = rollout_data.actions.long().flatten()
-                cde_ce = F.cross_entropy(cde_logits, cde_labels)
+                    cde_logits = self.policy.cde_classifier(delta)
+                    cde_labels = rollout_data.actions.long().flatten()
+                    cde_ce = F.cross_entropy(cde_logits, cde_labels)
 
-                cde_contrast =
+                    cde_contrast = supervised_contrastive_loss(
+                        delta,
+                        cde_labels,
+                        temperature=0.1
+                    )
 
-                cde_sparse = delta.abs().mean()
+                    cde_sparse = delta.abs().mean()
 
-                cde_loss = (self.helper.args.cde.lambda_ce * cde_ce + self.helper.args.cde.lambda_contrast * cde_contrast + self.helper.args.cde.lambda_sparse * cde_sparse)
+                    cde_loss = (self.helper.args.cde.lambda_ce * cde_ce + self.helper.args.cde.lambda_contrast * cde_contrast + self.helper.args.cde.lambda_sparse * cde_sparse)
+                        loss = (
+                            policy_loss
+                            + self.ent_coef * entropy_loss
+                            + self.vf_coef * value_loss
+                            + cde_loss
+                        )
+                else:
+                    loss = (
+                        policy_loss
+                        + self.ent_coef * entropy_loss
+                        + self.vf_coef * value_loss
+                    )
 
-                loss = policy_loss + self.ent_coef * entropy_loss + self.vf_coef * value_loss + cde_loss
+                cde_losses = []
+                cde_ce_losses = []
+                cde_contrast_losses = []
+                cde_sparse_losses = []
 
                 # Calculate approximate form of reverse KL Divergence for early stopping
                 # see issue #417: https://github.com/DLR-RM/stable-baselines3/issues/417

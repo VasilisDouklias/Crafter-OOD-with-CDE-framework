@@ -207,8 +207,19 @@ class OnPolicyAlgorithm(BaseAlgorithm):
                         terminal_value = self.policy.predict_values(terminal_obs)[0]
                     rewards[idx] += self.gamma * terminal_value
 
+            cde_next_obs = np.array(new_obs).copy()
+
+            for idx, done in enumerate(dones):
+                if done:
+                    terminal_obs = infos[idx].get(
+                        "terminal_observation"
+                    )
+
+                    if terminal_obs is not None:
+                        cde_next_obs[idx] = terminal_obs
+
             #rollout_buffer.add(self._last_obs, actions, rewards, self._last_episode_starts, values, log_probs)
-            rollout_buffer.add(self._last_obs, new_obs, actions, self._last_episode_starts, values, log_probs)
+            rollout_buffer.add(self._last_obs, cde_next_obs, actions, self._last_episode_starts, values, log_probs)
             self._last_obs = new_obs
             self._last_episode_starts = dones
 

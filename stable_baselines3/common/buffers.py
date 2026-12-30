@@ -350,6 +350,7 @@ class RolloutBuffer(BaseBuffer):
     def reset(self) -> None:
 
         self.observations = np.zeros((self.buffer_size, self.n_envs) + self.obs_shape, dtype=np.float32)
+        self.next_observations = np.zeros((self.buffer_size, self.n_envs) + self.obs_shape, dtype=np.float32)
         self.actions = np.zeros((self.buffer_size, self.n_envs, self.action_dim), dtype=np.float32)
         self.rewards = np.zeros((self.buffer_size, self.n_envs), dtype=np.float32)
         self.returns = np.zeros((self.buffer_size, self.n_envs), dtype=np.float32)
@@ -400,6 +401,7 @@ class RolloutBuffer(BaseBuffer):
     def add(
         self,
         obs: np.ndarray,
+        next_obs: np.ndarray,
         action: np.ndarray,
         reward: np.ndarray,
         episode_start: np.ndarray,
@@ -426,6 +428,7 @@ class RolloutBuffer(BaseBuffer):
             obs = obs.reshape((self.n_envs,) + self.obs_shape)
 
         self.observations[self.pos] = np.array(obs).copy()
+        self.next_observations[self.pos] = np.array(next_obs).copy()
         self.actions[self.pos] = np.array(action).copy()
         self.rewards[self.pos] = np.array(reward).copy()
         self.episode_starts[self.pos] = np.array(episode_start).copy()
@@ -443,6 +446,7 @@ class RolloutBuffer(BaseBuffer):
 
             _tensor_names = [
                 "observations",
+                "next_observations",
                 "actions",
                 "values",
                 "log_probs",
@@ -466,6 +470,7 @@ class RolloutBuffer(BaseBuffer):
     def _get_samples(self, batch_inds: np.ndarray, env: Optional[VecNormalize] = None) -> RolloutBufferSamples:
         data = (
             self.observations[batch_inds],
+            self.next_observations[batch_inds],
             self.actions[batch_inds],
             self.values[batch_inds].flatten(),
             self.log_probs[batch_inds].flatten(),

@@ -30,7 +30,7 @@ def register_args(parser: framework.helpers.ArgumentParser):
     parser.add_argument('-eval_n_episodes', default=5)
     parser.add_argument('-el_vars', default='')
     parser.add_argument('-el_freq_train', default='100,0,0,0')
-    parser.add_argument('-el_freq_valid', default='100,0,0,0')
+    parser.add_argument('-el_freq_valid', default='0,33,33,34')
     parser.add_argument('-el_app_freq_train', default='sssss')
     parser.add_argument('-el_app_freq_valid', default='sssss')
 
@@ -75,7 +75,7 @@ def register_args(parser: framework.helpers.ArgumentParser):
     parser.add_argument('-cde.lambda_ce', default=1.0)
     parser.add_argument('-cde.lambda_contrast', default=0.1)
     parser.add_argument('-cde.lambda_sparse', default=0.01)
-    
+    parser.add_argument('-cde.temperature', default=0.1)
     # Tasks
     parser.add_profile([
         parser.Profile('ppo_cnn', {
